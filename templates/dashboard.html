@@ -1,0 +1,435 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — RecetasIA{% endblock %}
+
+{% block nav_extra %}
+  <span id="nav-user" style="color:var(--muted); font-size:0.85rem;"></span>
+  <button onclick="logout()" class="btn btn-outline" style="font-size:0.85rem; padding:0.4rem 0.9rem;">
+    Cerrar sesión
+  </button>
+{% endblock %}
+
+{% block extra_styles %}
+<style>
+  .dashboard-grid {
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    gap: 1.5rem;
+    align-items: start;
+  }
+  @media (max-width: 768px) {
+    .dashboard-grid { grid-template-columns: 1fr; }
+  }
+
+  .section-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .badge {
+    font-size: 0.75rem;
+    padding: 0.2rem 0.6rem;
+    border-radius: 20px;
+    background: rgba(249,115,22,0.2);
+    color: var(--primary);
+  }
+
+  .ingrediente-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.65rem 0.9rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 0.5rem;
+    transition: border-color 0.2s;
+    animation: fadeIn 0.3s ease;
+  }
+  .ingrediente-item:hover { border-color: var(--primary); }
+  .ingrediente-item .ing-info { flex: 1; }
+  .ingrediente-item .ing-nombre { font-weight: 500; font-size: 0.95rem; }
+  .ingrediente-item .ing-cantidad { font-size: 0.8rem; color: var(--muted); }
+
+  .btn-icon {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 1rem;
+    padding: 0.3rem;
+    border-radius: 6px;
+    transition: all 0.2s;
+  }
+  .btn-icon:hover { color: var(--danger); background: rgba(248,81,73,0.1); }
+
+  .receta-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.2rem;
+    margin-bottom: 0.75rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    animation: fadeIn 0.3s ease;
+  }
+  .receta-card:hover {
+    border-color: var(--primary);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 20px rgba(249,115,22,0.15);
+  }
+  .receta-card-header { display: flex; justify-content: space-between; align-items: flex-start; }
+  .receta-nombre { font-weight: 600; font-size: 1rem; }
+  .receta-meta { font-size: 0.8rem; color: var(--muted); margin-top: 0.4rem; display: flex; gap: 1rem; }
+  .stars { color: #f59e0b; }
+
+  .dificultad-badge {
+    font-size: 0.75rem;
+    padding: 0.2rem 0.6rem;
+    border-radius: 20px;
+  }
+  .Fácil { background: rgba(63,185,80,0.15); color: var(--success); }
+  .Intermedio { background: rgba(249,115,22,0.15); color: var(--primary); }
+  .Difícil { background: rgba(248,81,73,0.15); color: var(--danger); }
+
+  .generate-btn {
+    width: 100%;
+    padding: 1rem;
+    font-size: 1rem;
+    background: linear-gradient(135deg, var(--primary), #dc2626);
+    border: none;
+    border-radius: 10px;
+    color: white;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+  .generate-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(249,115,22,0.4);
+  }
+  .generate-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+  .empty-state {
+    text-align: center;
+    padding: 2rem;
+    color: var(--muted);
+  }
+  .empty-state .icon { font-size: 3rem; margin-bottom: 0.5rem; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Modal */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.6);
+    backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 1000;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 2rem;
+    width: 90%;
+    max-width: 460px;
+    transform: scale(0.95);
+    transition: transform 0.2s;
+  }
+  .modal-overlay.open .modal { transform: scale(1); }
+  .modal-title { font-size: 1.1rem; font-weight: 600; margin-bottom: 1.2rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="margin-bottom:1.5rem;">
+  <h1 style="font-size:1.6rem; font-weight:700;">Mi Cocina 🍽️</h1>
+  <p class="text-muted text-sm mt-1">Gestiona tu inventario y genera recetas con IA</p>
+</div>
+
+<div class="dashboard-grid">
+
+  <!-- ─── Panel Izquierdo: Inventario ─────────────────────── -->
+  <div>
+    <div class="card">
+      <div class="section-title">
+        🥕 Inventario
+        <span class="badge" id="ing-count">0</span>
+      </div>
+
+      <button onclick="openIngModal()" class="btn btn-primary" style="width:100%; margin-bottom:1rem;">
+        + Añadir Ingrediente
+      </button>
+
+      <div id="ingredientes-list">
+        <div class="empty-state">
+          <div class="icon">📦</div>
+          <p>Sin ingredientes aún.<br/>Añade los que tienes en casa.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Botón Generar Receta -->
+    <div class="card mt-2">
+      <div class="section-title">🤖 Generar con IA</div>
+      <p class="text-sm text-muted" style="margin-bottom:1rem;">
+        El sistema analizará tu inventario y creará una receta personalizada.
+      </p>
+      <button class="generate-btn" id="gen-btn" onclick="generarReceta()">
+        ✨ Generar Receta
+      </button>
+    </div>
+  </div>
+
+  <!-- ─── Panel Derecho: Historial de Recetas ──────────────── -->
+  <div>
+    <div class="card" style="min-height:400px;">
+      <div class="section-title">📖 Historial de Recetas</div>
+      <div id="recetas-list">
+        <div class="empty-state">
+          <div class="icon">📜</div>
+          <p>Aún no has generado recetas.<br/>¡Comienza añadiendo ingredientes!</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── Modal: Añadir Ingrediente ────────────────────────────── -->
+<div class="modal-overlay" id="ing-modal">
+  <div class="modal">
+    <div class="modal-title">🥬 Añadir Ingrediente</div>
+    <div id="ing-error" class="alert alert-error" style="display:none;"></div>
+    <div class="form-group">
+      <label for="ing-nombre">Nombre</label>
+      <input type="text" id="ing-nombre" placeholder="ej: tomate" />
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+      <div class="form-group">
+        <label for="ing-cantidad">Cantidad</label>
+        <input type="number" id="ing-cantidad" placeholder="ej: 3" step="0.1" min="0.01" />
+      </div>
+      <div class="form-group">
+        <label for="ing-unidad">Unidad</label>
+        <select id="ing-unidad">
+          <option value="unidades">unidades</option>
+          <option value="kg">kg</option>
+          <option value="g">g</option>
+          <option value="litros">litros</option>
+          <option value="ml">ml</option>
+          <option value="tazas">tazas</option>
+          <option value="cucharadas">cucharadas</option>
+          <option value="cucharaditas">cucharaditas</option>
+          <option value="piezas">piezas</option>
+          <option value="rebanadas">rebanadas</option>
+          <option value="dientes">dientes</option>
+          <option value="ramas">ramas</option>
+          <option value="hojas">hojas</option>
+          <option value="pizca">pizca</option>
+          <option value="al gusto">al gusto</option>
+        </select>
+      </div>
+    </div>
+    <div style="display:flex; gap:0.75rem; margin-top:0.5rem;">
+      <button onclick="closeIngModal()" class="btn btn-outline" style="flex:1;">Cancelar</button>
+      <button onclick="agregarIngrediente()" class="btn btn-primary" id="add-btn" style="flex:1;">Añadir</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Verificar autenticación
+  if (!getToken()) window.location.href = '/';
+
+  // ─── Estado ─────────────────────────────────────────────────
+  let ingredientes = [];
+  let recetas = [];
+
+  // ─── Inicialización ──────────────────────────────────────────
+  async function init() {
+    await Promise.all([cargarIngredientes(), cargarRecetas()]);
+  }
+
+  // ─── Ingredientes ────────────────────────────────────────────
+  async function cargarIngredientes() {
+    const res = await apiFetch('/ingredientes/');
+    if (!res) return;
+    ingredientes = await res.json();
+    renderIngredientes();
+  }
+
+  function renderIngredientes() {
+    const list = document.getElementById('ingredientes-list');
+    document.getElementById('ing-count').textContent = ingredientes.length;
+
+    if (!ingredientes.length) {
+      list.innerHTML = `<div class="empty-state"><div class="icon">📦</div><p>Sin ingredientes aún.</p></div>`;
+      return;
+    }
+
+    list.innerHTML = ingredientes.map(ing => `
+      <div class="ingrediente-item">
+        <div class="ing-info">
+          <div class="ing-nombre">${ing.nombre}</div>
+          <div class="ing-cantidad">${ing.cantidad} ${ing.unidad}</div>
+        </div>
+        <button class="btn-icon" onclick="eliminarIngrediente(${ing.id})" title="Eliminar">🗑️</button>
+      </div>
+    `).join('');
+  }
+
+  async function agregarIngrediente() {
+    const nombre = document.getElementById('ing-nombre').value.trim();
+    const cantidad = parseFloat(document.getElementById('ing-cantidad').value);
+    const unidad = document.getElementById('ing-unidad').value;
+    const ingError = document.getElementById('ing-error');
+    ingError.style.display = 'none';
+
+    if (!nombre || isNaN(cantidad) || cantidad <= 0) {
+      ingError.textContent = 'Completa todos los campos correctamente.';
+      ingError.style.display = 'block';
+      return;
+    }
+
+    const btn = document.getElementById('add-btn');
+    btn.innerHTML = '<span class="spinner"></span>';
+    btn.disabled = true;
+
+    const res = await apiFetch('/ingredientes/', {
+      method: 'POST',
+      body: JSON.stringify({ nombre, cantidad, unidad }),
+    });
+
+    if (res && res.ok) {
+      const nuevo = await res.json();
+      ingredientes.push(nuevo);
+      renderIngredientes();
+      closeIngModal();
+      showToast(`✅ "${nombre}" añadido al inventario`, 'success');
+    } else if (res) {
+      const err = await res.json();
+      ingError.textContent = err.detail || 'Error al añadir.';
+      ingError.style.display = 'block';
+    }
+
+    btn.innerHTML = 'Añadir';
+    btn.disabled = false;
+  }
+
+  async function eliminarIngrediente(id) {
+    if (!confirm('¿Eliminar este ingrediente del inventario?')) return;
+    const res = await apiFetch(`/ingredientes/${id}`, { method: 'DELETE' });
+    if (res && res.ok) {
+      ingredientes = ingredientes.filter(i => i.id !== id);
+      renderIngredientes();
+      showToast('Ingrediente eliminado', 'success');
+    }
+  }
+
+  // ─── Modal Ingrediente ───────────────────────────────────────
+  function openIngModal() {
+    document.getElementById('ing-nombre').value = '';
+    document.getElementById('ing-cantidad').value = '';
+    document.getElementById('ing-error').style.display = 'none';
+    document.getElementById('ing-modal').classList.add('open');
+    setTimeout(() => document.getElementById('ing-nombre').focus(), 200);
+  }
+
+  function closeIngModal() {
+    document.getElementById('ing-modal').classList.remove('open');
+  }
+
+  // Cerrar modal con Escape
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeIngModal(); });
+
+  // ─── Generación de Recetas ────────────────────────────────────
+  async function generarReceta() {
+    if (ingredientes.length === 0) {
+      showToast('⚠️ Añade ingredientes antes de generar una receta', 'error');
+      return;
+    }
+    const btn = document.getElementById('gen-btn');
+    btn.innerHTML = '<span class="spinner"></span> Generando receta con IA...';
+    btn.disabled = true;
+
+    const res = await apiFetch('/recetas/generar', { method: 'POST' });
+
+    if (res && res.ok) {
+      const receta = await res.json();
+      showToast(`🍽️ Receta "${receta.nombre_plato}" generada`, 'success');
+      await cargarRecetas();
+      window.location.href = `/receta/${receta.id}`;
+    } else if (res) {
+      const err = await res.json();
+      showToast(`Error: ${err.detail}`, 'error');
+    }
+
+    btn.innerHTML = '✨ Generar Receta';
+    btn.disabled = false;
+  }
+
+  // ─── Historial de Recetas ────────────────────────────────────
+  async function cargarRecetas() {
+    const res = await apiFetch('/recetas/');
+    if (!res) return;
+    recetas = await res.json();
+    renderRecetas();
+  }
+
+  function renderRecetas() {
+    const list = document.getElementById('recetas-list');
+
+    if (!recetas.length) {
+      list.innerHTML = `<div class="empty-state"><div class="icon">📜</div><p>Aún no hay recetas generadas.</p></div>`;
+      return;
+    }
+
+    list.innerHTML = recetas.map(r => {
+      const stars = r.promedio_calificacion
+        ? '⭐'.repeat(Math.round(r.promedio_calificacion))
+        : '<span style="color:var(--muted)">Sin calificar</span>';
+      const fecha = new Date(r.created_at).toLocaleDateString('es-CO');
+      const difClass = r.nivel_dificultad.replace('á', 'a').replace('é', 'e').replace('í', 'i');
+
+      return `
+        <div class="receta-card" onclick="window.location.href='/receta/${r.id}'">
+          <div class="receta-card-header">
+            <div class="receta-nombre">${r.nombre_plato}</div>
+            <span class="dificultad-badge ${r.nivel_dificultad}">${r.nivel_dificultad}</span>
+          </div>
+          <div class="receta-meta">
+            <span>⏱️ ${r.tiempo_estimado}</span>
+            <span>${stars}</span>
+            <span>📅 ${fecha}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // ─── Logout ───────────────────────────────────────────────────
+  function logout() {
+    localStorage.removeItem('access_token');
+    window.location.href = '/';
+  }
+
+  // Inicializar
+  init();
+</script>
+{% endblock %}

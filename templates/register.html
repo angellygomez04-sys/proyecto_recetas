@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Registro — RecetasIA{% endblock %}
+
+{% block extra_styles %}
+<style>
+  .auth-wrapper {
+    min-height: calc(100vh - 64px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+  }
+  .auth-card {
+    width: 100%;
+    max-width: 440px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 2.5rem;
+    box-shadow: var(--shadow);
+  }
+  .auth-hero { text-align: center; margin-bottom: 2rem; }
+  .auth-hero .emoji { font-size: 3rem; }
+  .auth-hero h1 { font-size: 1.6rem; font-weight: 700; margin-top: 0.5rem; }
+  .auth-hero p { color: var(--muted); font-size: 0.9rem; margin-top: 0.3rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <div class="auth-card">
+    <div class="auth-hero">
+      <div class="emoji">👨‍🍳</div>
+      <h1>Crea tu cuenta</h1>
+      <p>Empieza a generar recetas con tu inventario</p>
+    </div>
+
+    <div id="error-msg" class="alert alert-error" style="display:none;"></div>
+    <div id="success-msg" class="alert alert-success" style="display:none;"></div>
+
+    <form id="register-form">
+      <div class="form-group">
+        <label for="nombre">Nombre completo</label>
+        <input type="text" id="nombre" name="nombre" placeholder="Ej: María García" required minlength="2" maxlength="100" />
+      </div>
+      <div class="form-group">
+        <label for="email">Correo electrónico</label>
+        <input type="email" id="email" name="email" placeholder="chef@ejemplo.com" required />
+      </div>
+      <div class="form-group">
+        <label for="password">Contraseña</label>
+        <input type="password" id="password" name="password" placeholder="Mínimo 8 caracteres" required minlength="8" />
+      </div>
+
+      <button type="submit" class="btn btn-primary" id="register-btn" style="width:100%; padding:0.75rem;">
+        Crear Cuenta
+      </button>
+    </form>
+
+    <p class="text-sm text-muted mt-2" style="text-align:center;">
+      ¿Ya tienes cuenta?
+      <a href="/" style="color:var(--primary); text-decoration:none; font-weight:500;">Inicia sesión</a>
+    </p>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  if (getToken()) window.location.href = '/dashboard';
+
+  document.getElementById('register-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('register-btn');
+    const errorMsg = document.getElementById('error-msg');
+    const successMsg = document.getElementById('success-msg');
+    errorMsg.style.display = 'none';
+    successMsg.style.display = 'none';
+
+    btn.innerHTML = '<span class="spinner"></span> Creando cuenta...';
+    btn.disabled = true;
+
+    const body = {
+      nombre: document.getElementById('nombre').value,
+      email: document.getElementById('email').value,
+      password: document.getElementById('password').value,
+    };
+
+    try {
+      const res = await fetch('/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+      const data = await res.json();
+
+      if (res.ok) {
+        successMsg.textContent = '¡Cuenta creada! Redirigiendo al login...';
+        successMsg.style.display = 'block';
+        setTimeout(() => window.location.href = '/', 1500);
+      } else {
+        errorMsg.textContent = data.detail || 'Error al crear la cuenta.';
+        errorMsg.style.display = 'block';
+        btn.innerHTML = 'Crear Cuenta';
+        btn.disabled = false;
+      }
+    } catch (err) {
+      errorMsg.textContent = 'Error de conexión.';
+      errorMsg.style.display = 'block';
+      btn.innerHTML = 'Crear Cuenta';
+      btn.disabled = false;
+    }
+  });
+</script>
+{% endblock %}

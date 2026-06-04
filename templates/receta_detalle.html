@@ -1,0 +1,293 @@
+{% extends "base.html" %}
+{% block title %}Detalle de Receta — RecetasIA{% endblock %}
+
+{% block nav_extra %}
+  <a href="/dashboard" class="btn btn-outline" style="font-size:0.85rem; padding:0.4rem 0.9rem;">← Volver</a>
+  <button onclick="logout()" class="btn btn-outline" style="font-size:0.85rem; padding:0.4rem 0.9rem;">Salir</button>
+{% endblock %}
+
+{% block extra_styles %}
+<style>
+  .receta-hero {
+    background: linear-gradient(135deg, rgba(249,115,22,0.15), rgba(220,38,38,0.1));
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 2rem;
+    margin-bottom: 1.5rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .receta-hero::before {
+    content: '🍽️';
+    position: absolute;
+    right: 1.5rem;
+    top: 1rem;
+    font-size: 5rem;
+    opacity: 0.2;
+  }
+  .receta-nombre { font-size: 1.8rem; font-weight: 700; margin-bottom: 0.5rem; }
+  .receta-badges { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+
+  .meta-badge {
+    font-size: 0.85rem;
+    padding: 0.3rem 0.8rem;
+    border-radius: 20px;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid var(--border);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+
+  .detail-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+  }
+  @media (max-width: 700px) { .detail-grid { grid-template-columns: 1fr; } }
+
+  .section-title {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 1rem;
+    color: var(--primary);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .ing-list { list-style: none; }
+  .ing-list li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.95rem;
+  }
+  .ing-list li:last-child { border-bottom: none; }
+  .ing-list li::before { content: '•'; color: var(--primary); font-size: 1.2rem; }
+
+  .paso {
+    display: flex;
+    gap: 1rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--border);
+    align-items: flex-start;
+  }
+  .paso:last-child { border-bottom: none; }
+  .paso-num {
+    min-width: 28px;
+    height: 28px;
+    background: var(--primary);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.8rem;
+    flex-shrink: 0;
+  }
+  .paso-text { font-size: 0.95rem; line-height: 1.5; padding-top: 0.25rem; }
+
+  /* Calificación */
+  .star-rating {
+    display: flex;
+    gap: 0.3rem;
+    margin: 0.5rem 0;
+  }
+  .star-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 2rem;
+    transition: transform 0.1s;
+    filter: grayscale(1);
+    opacity: 0.4;
+  }
+  .star-btn:hover, .star-btn.active {
+    filter: grayscale(0);
+    opacity: 1;
+    transform: scale(1.15);
+  }
+
+  .delete-btn {
+    background: transparent;
+    border: 1px solid var(--danger);
+    color: var(--danger);
+    padding: 0.5rem 1rem;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    transition: all 0.2s;
+    font-family: inherit;
+  }
+  .delete-btn:hover { background: var(--danger); color: white; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div id="loading" style="text-align:center; padding:3rem; color:var(--muted);">
+  <div class="spinner" style="width:40px; height:40px; margin:0 auto 1rem;"></div>
+  <p>Cargando receta...</p>
+</div>
+
+<div id="receta-content" style="display:none;">
+
+  <!-- Hero -->
+  <div class="receta-hero" id="receta-hero">
+    <h1 class="receta-nombre" id="receta-nombre">—</h1>
+    <div class="receta-badges" id="receta-badges"></div>
+  </div>
+
+  <!-- Detalle -->
+  <div class="detail-grid">
+    <!-- Ingredientes -->
+    <div class="card">
+      <div class="section-title">🥕 Ingredientes</div>
+      <ul class="ing-list" id="ing-list"></ul>
+    </div>
+
+    <!-- Pasos -->
+    <div class="card">
+      <div class="section-title">📋 Preparación</div>
+      <div id="pasos-list"></div>
+    </div>
+  </div>
+
+  <!-- Calificar -->
+  <div class="card mt-2">
+    <div class="section-title">⭐ Calificar esta Receta</div>
+    <div id="calificacion-existente" style="display:none;">
+      <p class="text-muted text-sm">Ya calificaste esta receta.</p>
+    </div>
+    <div id="calificacion-form">
+      <p class="text-sm text-muted">Selecciona una calificación:</p>
+      <div class="star-rating" id="star-rating">
+        <button class="star-btn" data-val="1" onclick="selectStar(1)">⭐</button>
+        <button class="star-btn" data-val="2" onclick="selectStar(2)">⭐</button>
+        <button class="star-btn" data-val="3" onclick="selectStar(3)">⭐</button>
+        <button class="star-btn" data-val="4" onclick="selectStar(4)">⭐</button>
+        <button class="star-btn" data-val="5" onclick="selectStar(5)">⭐</button>
+      </div>
+      <div class="form-group mt-1">
+        <label for="comentario">Comentario (opcional)</label>
+        <textarea id="comentario" rows="2" maxlength="500" placeholder="¿Qué te pareció?"></textarea>
+      </div>
+      <button onclick="enviarCalificacion()" class="btn btn-primary" id="cal-btn">
+        Enviar calificación
+      </button>
+    </div>
+  </div>
+
+  <!-- Eliminar -->
+  <div style="text-align:right; margin-top:1rem;">
+    <button class="delete-btn" onclick="eliminarReceta()">🗑️ Eliminar del historial</button>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  if (!getToken()) window.location.href = '/';
+
+  const recetaId = {{ receta_id }};
+  let selectedStars = 0;
+
+  async function cargarReceta() {
+    const res = await apiFetch(`/recetas/${recetaId}`);
+    if (!res || !res.ok) {
+      showToast('Receta no encontrada', 'error');
+      setTimeout(() => window.location.href = '/dashboard', 1500);
+      return;
+    }
+    const r = await res.json();
+    renderReceta(r);
+    cargarCalificaciones();
+  }
+
+  function renderReceta(r) {
+    document.getElementById('receta-nombre').textContent = r.nombre_plato;
+    document.getElementById('receta-badges').innerHTML = `
+      <span class="meta-badge">⏱️ ${r.tiempo_estimado}</span>
+      <span class="meta-badge">📊 ${r.nivel_dificultad}</span>
+    `;
+
+    // Ingredientes
+    const ings = r.ingredientes_json || [];
+    document.getElementById('ing-list').innerHTML = ings.map(ing =>
+      `<li><strong>${ing.nombre}</strong> — ${ing.cantidad} ${ing.unidad}</li>`
+    ).join('');
+
+    // Pasos
+    const pasos = r.pasos_preparacion || [];
+    document.getElementById('pasos-list').innerHTML = pasos.map((paso, i) => `
+      <div class="paso">
+        <div class="paso-num">${i + 1}</div>
+        <div class="paso-text">${paso}</div>
+      </div>
+    `).join('');
+
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('receta-content').style.display = 'block';
+  }
+
+  async function cargarCalificaciones() {
+    const res = await apiFetch(`/calificaciones/receta/${recetaId}`);
+    if (!res || !res.ok) return;
+    const cals = await res.json();
+    if (cals.length > 0) {
+      document.getElementById('calificacion-existente').style.display = 'block';
+      document.getElementById('calificacion-form').style.display = 'none';
+    }
+  }
+
+  function selectStar(val) {
+    selectedStars = val;
+    document.querySelectorAll('.star-btn').forEach(btn => {
+      btn.classList.toggle('active', parseInt(btn.dataset.val) <= val);
+    });
+  }
+
+  async function enviarCalificacion() {
+    if (selectedStars === 0) { showToast('Selecciona al menos 1 estrella', 'error'); return; }
+    const comentario = document.getElementById('comentario').value;
+    const btn = document.getElementById('cal-btn');
+    btn.innerHTML = '<span class="spinner"></span>';
+    btn.disabled = true;
+
+    const res = await apiFetch(`/calificaciones/receta/${recetaId}`, {
+      method: 'POST',
+      body: JSON.stringify({ estrellas: selectedStars, comentario }),
+    });
+
+    if (res && res.ok) {
+      showToast('¡Calificación enviada!', 'success');
+      document.getElementById('calificacion-existente').style.display = 'block';
+      document.getElementById('calificacion-form').style.display = 'none';
+    } else if (res) {
+      const err = await res.json();
+      showToast(err.detail || 'Error', 'error');
+      btn.innerHTML = 'Enviar calificación';
+      btn.disabled = false;
+    }
+  }
+
+  async function eliminarReceta() {
+    if (!confirm('¿Eliminar esta receta del historial? Esta acción no se puede deshacer.')) return;
+    const res = await apiFetch(`/recetas/${recetaId}`, { method: 'DELETE' });
+    if (res && res.ok) {
+      showToast('Receta eliminada', 'success');
+      setTimeout(() => window.location.href = '/dashboard', 800);
+    }
+  }
+
+  function logout() {
+    localStorage.removeItem('access_token');
+    window.location.href = '/';
+  }
+
+  cargarReceta();
+</script>
+{% endblock %}

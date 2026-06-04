@@ -1,0 +1,59 @@
+# ============================================================
+#  docker-compose.yml — Generador de Recetas con Inventario
+#  Separa la app y la base de datos en servicios independientes
+# ============================================================
+version: "3.9"
+
+services:
+  # ─── Base de datos PostgreSQL ───────────────────────────
+  db:
+    image: postgres:15-alpine
+    container_name: recetas_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-parcial_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-parcial_password}
+      POSTGRES_DB: ${POSTGRES_DB:-parcial_db}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-parcial_user} -d ${POSTGRES_DB:-parcial_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - recetas_net
+
+  # ─── Aplicación FastAPI ──────────────────────────────────
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: recetas_app
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-parcial_user}:${POSTGRES_PASSWORD:-parcial_password}@db:5432/${POSTGRES_DB:-parcial_db}
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - recetas_net
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+# ─── Volúmenes y redes ──────────────────────────────────────
+volumes:
+  postgres_data:
+    driver: local
+
+networks:
+  recetas_net:
+    driver: bridge

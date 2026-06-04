@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Iniciar Sesión — RecetasIA{% endblock %}
+
+{% block extra_styles %}
+<style>
+  .auth-wrapper {
+    min-height: calc(100vh - 64px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+  }
+  .auth-card {
+    width: 100%;
+    max-width: 420px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 2.5rem;
+    box-shadow: var(--shadow);
+  }
+  .auth-hero { text-align: center; margin-bottom: 2rem; }
+  .auth-hero .emoji { font-size: 3rem; margin-bottom: 0.5rem; }
+  .auth-hero h1 { font-size: 1.6rem; font-weight: 700; }
+  .auth-hero p { color: var(--muted); font-size: 0.9rem; margin-top: 0.3rem; }
+  .divider { text-align: center; color: var(--muted); font-size: 0.85rem; margin: 1.2rem 0; position: relative; }
+  .divider::before, .divider::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    width: 40%;
+    height: 1px;
+    background: var(--border);
+  }
+  .divider::before { left: 0; }
+  .divider::after { right: 0; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <div class="auth-card">
+    <div class="auth-hero">
+      <div class="emoji">🍳</div>
+      <h1>Bienvenido de vuelta</h1>
+      <p>Inicia sesión para gestionar tu inventario y generar recetas</p>
+    </div>
+
+    <div id="error-msg" class="alert alert-error" style="display:none;"></div>
+
+    <form id="login-form">
+      <div class="form-group">
+        <label for="email">Correo electrónico</label>
+        <input type="email" id="email" name="email" placeholder="chef@ejemplo.com" required />
+      </div>
+      <div class="form-group">
+        <label for="password">Contraseña</label>
+        <input type="password" id="password" name="password" placeholder="••••••••" required minlength="8" />
+      </div>
+      <button type="submit" class="btn btn-primary" id="login-btn" style="width:100%; padding:0.75rem;">
+        Iniciar Sesión
+      </button>
+    </form>
+
+    <div class="divider">o</div>
+
+    <p class="text-sm text-muted" style="text-align:center;">
+      ¿No tienes cuenta?
+      <a href="/register" style="color:var(--primary); text-decoration:none; font-weight:500;">
+        Regístrate aquí
+      </a>
+    </p>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Si ya hay token, redirigir al dashboard
+  if (getToken()) window.location.href = '/dashboard';
+
+  document.getElementById('login-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('login-btn');
+    const errorMsg = document.getElementById('error-msg');
+    errorMsg.style.display = 'none';
+
+    btn.innerHTML = '<span class="spinner"></span> Ingresando...';
+    btn.disabled = true;
+
+    const body = {
+      email: document.getElementById('email').value,
+      password: document.getElementById('password').value,
+    };
+
+    try {
+      const res = await fetch('/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+      const data = await res.json();
+
+      if (res.ok) {
+        localStorage.setItem('access_token', data.access_token);
+        showToast('¡Sesión iniciada! Redirigiendo...', 'success');
+        setTimeout(() => window.location.href = '/dashboard', 800);
+      } else {
+        errorMsg.textContent = data.detail || 'Credenciales incorrectas.';
+        errorMsg.style.display = 'block';
+        btn.innerHTML = 'Iniciar Sesión';
+        btn.disabled = false;
+      }
+    } catch (err) {
+      errorMsg.textContent = 'Error de conexión. Verifica que el servidor esté corriendo.';
+      errorMsg.style.display = 'block';
+      btn.innerHTML = 'Iniciar Sesión';
+      btn.disabled = false;
+    }
+  });
+</script>
+{% endblock %}
